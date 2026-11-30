@@ -18,6 +18,46 @@ class CapacityService(BaseModuleService):
     ACTION_RULES = {"审批保养": "已保养", "报修故障": "草稿", "确认修复": "已保养"}
     NEGATIVE_ACTIONS = ["报修故障"]
 
+    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+        """审批保养联动停机预约：纳入预约的设备须凭实际可领机的回执领机。"""
+        if action != "审批保养":
+            return super().run_action(entry_id, action)
+        device = self.get_entry(entry_id)
+        if device is None:
+            return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
+        receipts = [
+            r for r in store.rows("downtime_booking")
+            if r.get("仪器名称") == device.get("设备名称")
+            and r.get("预约类型") == "停机预约"
+            and r.get("status") != "已取消"
+        ]
+        if not receipts:
+            # 未纳入停机预约的设备保持原有审批流程
+            return super().run_action(entry_id, action)
+        confirmed = [r for r in receipts if r.get("status") == "已确认"]
+        if not confirmed:
+            return None, "审批保养需要实际可领机的回执：该设备暂无已确认的停机预约回单"
+        instrument = self._find_instrument(str(device.get("设备名称", "")))
+        if instrument is not None and str(instrument.get("仪器状态", "")) == "测量中":
+            return None, "仪器正在现场测量，保养领机与现场测量互斥，暂不可领机"
+        entry, message = super().run_action(entry_id, action)
+        if entry is not None:
+            receipt = confirmed[0]
+            receipt["status"] = "已办结"
+            receipt["pending"] = False
+            if instrument is not None:
+                instrument["仪器状态"] = "已入库"
+            entry["上次保养"] = datetime.now().strftime("%Y-%m-%d")
+            entry["设备状态"] = "正常"
+            message = f"{message}：已凭回单{receipt.get('回单编号')}领机，仪器转入已入库"
+        return entry, message
+
+    def _find_instrument(self, name: str) -> dict[str, Any] | None:
+        for row in store.rows("instrument"):
+            if row.get("仪器名称") == name:
+                return row
+        return None
+
     def get_equipment_by_station(self, station_name: str) -> list[dict[str, Any]]:
         """获取指定站点的设备清单。"""
         return [

@@ -11,11 +11,13 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/views/DowntimeBookingView.vue  停机预约专用工作台（成组预约/续测/改约）
+│   ├── src/data/modules.ts              业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/downtime.py  停机预约专用接口（成组预约/续测/改约/看板）
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
@@ -64,6 +66,7 @@ npm run dev
 | 特情记录 | `incident` | 特情 | 特情类型、发生时间、影响程度 |
 | 值班日志 | `shift_log` | 日志 | 值班日期、值班人员、接班人员 |
 | 设备运维 | `capacity` | 设备 | 设备名称、所属站点、上次保养 |
+| 停机预约 | `downtime_booking` | 预约回单 | 仪器名称、所属站点、停机时段 |
 | 数据同步 | `data_sync` | 同步记录 | 同步来源、同步对象、同步频率 |
 | 预警发布 | `notification` | 发布记录 | 预警内容、发布范围、发布渠道 |
 | 人员培训 | `training` | 培训记录 | 培训主题、培训对象、培训日期 |
